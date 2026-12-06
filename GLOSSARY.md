@@ -25,7 +25,7 @@ _Avoid_: 字段、参数、维度
 _Avoid_: 触发、击中
 
 **处置 (Disposition)**：
-决策给出的动作：放行 / 拦截 / 转人工 / 降额 / 验证码。
+决策给出的动作：放行 / 拦截 / 转人工 / 降额 / 验证码；接口取值对应 `PASS` / `BLOCK` / `MANUAL_REVIEW` / `REDUCE_AMOUNT` / `CAPTCHA`。
 _Avoid_: 动作、结论
 
 **决策 (Decision)**：

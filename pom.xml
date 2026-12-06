@@ -21,6 +21,7 @@
     <modules>
         <module>decision-service</module>
         <module>operation-service</module>
+        <module>gateway</module>
     </modules>
 
     <properties>

@@ -23,6 +23,7 @@ spec:
         app.kubernetes.io/name: operation-service
         app.kubernetes.io/part-of: risk-control-system
     spec:
+      serviceAccountName: risk-control
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -38,6 +39,8 @@ spec:
           env:
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=75.0 -XX:+UseG1GC"
+            - name: SPRING_CONFIG_ADDITIONAL_LOCATION
+              value: "optional:file:/config/"
           volumeMounts:
             - name: config
               mountPath: /config

@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: risk-control
+  namespace: risk-control
+  labels:
+    app.kubernetes.io/part-of: risk-control-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: service-discovery
+  namespace: risk-control
+  labels:
+    app.kubernetes.io/part-of: risk-control-system
+rules:
+  # Spring Cloud Kubernetes 的发现客户端靠读 Service / Endpoints / Pod 拼实例列表，
+  # 权限只给到本命名区的读操作。
+  - apiGroups: [""]
+    resources: ["services", "endpoints", "pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: service-discovery
+  namespace: risk-control
+  labels:
+    app.kubernetes.io/part-of: risk-control-system
+subjects:
+  - kind: ServiceAccount
+    name: risk-control
+    namespace: risk-control
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: service-discovery

@@ -7,6 +7,8 @@ metadata:
     app.kubernetes.io/name: decision-service
     app.kubernetes.io/part-of: risk-control-system
 data:
+  # 与 decision-service/src/main/resources/application.yml 保持一致；
+  # 挂到容器的 /config 下，由 SPRING_CONFIG_ADDITIONAL_LOCATION 生效。
   application.yml: |
     server:
       port: 8081
@@ -25,6 +27,7 @@ data:
         health:
           probes:
             enabled: true
+          show-details: when_authorized
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -35,6 +38,7 @@ metadata:
     app.kubernetes.io/name: operation-service
     app.kubernetes.io/part-of: risk-control-system
 data:
+  # 与 operation-service/src/main/resources/application.yml 保持一致。
   application.yml: |
     server:
       port: 8082
@@ -53,3 +57,45 @@ data:
         health:
           probes:
             enabled: true
+          show-details: when_authorized
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-config
+  namespace: risk-control
+  labels:
+    app.kubernetes.io/name: gateway
+    app.kubernetes.io/part-of: risk-control-system
+data:
+  # 与 gateway/src/main/resources/application.yml 保持一致。
+  application.yml: |
+    server:
+      port: 8080
+      shutdown: graceful
+    spring:
+      application:
+        name: gateway
+      lifecycle:
+        timeout-per-shutdown-phase: 20s
+      cloud:
+        gateway:
+          server:
+            webflux:
+              routes:
+                # 默认按服务名走 k8s Service 发现（lb://）；本机不跑集群时
+                # 用 DECISION_SERVICE_URI=http://localhost:8081 覆盖。
+                - id: decision-api
+                  uri: "${DECISION_SERVICE_URI:lb://decision-service}"
+                  predicates:
+                    - Path=/api/v1/decisions
+    management:
+      endpoints:
+        web:
+          exposure:
+            include: health,info
+      endpoint:
+        health:
+          probes:
+            enabled: true
+          show-details: when_authorized

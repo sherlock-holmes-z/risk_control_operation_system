@@ -1,7 +1,8 @@
 # 风控运营系统
 
-对业务请求做实时风控决策，并对命中高危的请求进行人工审核处置。系统由两个引擎组成：
+对业务请求做实时风控决策，并对命中高危的请求进行人工审核处置。系统由两个引擎组成，对外统一走网关：
 
+- **网关**（`gateway`，端口 8080）：系统对外的唯一入口，按路径把流量转给下游。
 - **决策服务**（`decision-service`，端口 8081）：高并发、低延迟的实时规则求值。
 - **运营服务**（`operation-service`，端口 8082）：异步、状态机驱动的审核工单流转。
 
@@ -22,6 +23,7 @@
 ```
 .
 ├── pom.xml                     # 根 POM（多模块、版本统一管理）
+├── gateway/                    # 网关（对外入口）
 ├── decision-service/           # 决策服务
 ├── operation-service/          # 运营服务
 ├── deploy/k8s/                 # Kubernetes 部署清单
@@ -51,14 +53,31 @@ mvn -B -pl decision-service -am verify
 ```bash
 mvn -B -pl decision-service spring-boot:run
 mvn -B -pl operation-service spring-boot:run
+# 网关默认按服务名走 k8s 发现，本机没有集群时用环境变量指到本机地址
+DECISION_SERVICE_URI=http://localhost:8081 mvn -B -pl gateway spring-boot:run
 ```
 
 健康检查：
 
 ```bash
+curl http://localhost:8080/actuator/health
 curl http://localhost:8081/actuator/health
 curl http://localhost:8082/actuator/health
 ```
+
+## 决策 API
+
+```bash
+curl -X POST http://localhost:8080/api/v1/decisions \
+  -H 'Content-Type: application/json' \
+  -d '{"scenario":"TRANSFER","features":{"accountId":"A-1001","amount":120000}}'
+```
+
+```json
+{"decisionId":"9f1c...","disposition":"PASS","hits":[]}
+```
+
+处置取值见 [`GLOSSARY.md`](GLOSSARY.md)。骨架阶段固定返回 `PASS`，规则求值与名单匹配在后续 ticket 接入。
 
 ## 本地依赖
 
@@ -73,6 +92,7 @@ OceanBase 本地实例默认在 `docker-compose.yml` 中注释掉（镜像大、
 ```bash
 # 1. 构建镜像
 mvn -B package
+docker build -f gateway/Dockerfile           -t risk-control/gateway:local           gateway
 docker build -f decision-service/Dockerfile  -t risk-control/decision-service:local  decision-service
 docker build -f operation-service/Dockerfile -t risk-control/operation-service:local operation-service
 
@@ -80,7 +100,7 @@ docker build -f operation-service/Dockerfile -t risk-control/operation-service:l
 kubectl apply -f deploy/k8s/
 ```
 
-清单包含 Namespace、ConfigMap、两个服务的 Deployment 与 Service（ClusterIP），以及启动/就绪/存活探针与资源配额。应用配置通过 ConfigMap 挂载到容器 `/config`。
+清单包含 Namespace、ServiceAccount 与发现所需的 RBAC、ConfigMap、三个服务的 Deployment 与 Service（ClusterIP），以及启动/就绪/存活探针与资源配额。应用配置通过 ConfigMap 挂载到容器 `/config`，由 `SPRING_CONFIG_ADDITIONAL_LOCATION` 生效；ConfigMap 内容是各模块 `application.yml` 的副本，两者的一致性由 `gateway` 模块的 `DeployConfigConsistencyTest` 守住。服务发现用 k8s Service + Spring Cloud Kubernetes，网关按 `lb://decision-service` 路由。
 
 ## 文档
 
@@ -95,4 +115,6 @@ kubectl apply -f deploy/k8s/
 - [#1 风控运营系统：决策引擎 + 运营工单（双引擎 MVP）](https://github.com/sherlock-holmes-z/risk_control_operation_system/issues/1)——spec
 - #2–#9：tracer-bullet 实施票，按 blocking 依赖逐个推进
 
-当前仓库已完成**基础设施**：多模块构建、CI、本地依赖编排、k8s 部署清单。业务代码从 #2 开始。
+当前仓库已完成**基础设施**与 **#2 双服务骨架 + 最小决策链路**：三个模块可构建，决策 API 与网关转发各有 HTTP 契约测试，k8s 清单含 RBAC 与 ConfigMap。
+
+尚未验证的部分：k8s Service 解析与集群内注册发现没有在真实集群跑过（开发机没有 docker/kubectl），清单只做了静态核对。业务代码从 #3 开始。
