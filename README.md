@@ -87,10 +87,34 @@ docker compose up -d redis kafka rocketmq-namesrv rocketmq-broker
 
 OceanBase 本地实例默认在 `docker-compose.yml` 中注释掉（镜像大、需初始化租户），可按需启用或使用团队共享实例。
 
+## 镜像
+
+推到 `main` 后 CI 会构建并推送三个镜像到 GHCR，tag 为 commit SHA 与 `latest`：
+
+```
+ghcr.io/sherlock-holmes-z/risk_control_operation_system/gateway:<sha>|latest
+ghcr.io/sherlock-holmes-z/risk_control_operation_system/decision-service:<sha>|latest
+ghcr.io/sherlock-holmes-z/risk_control_operation_system/operation-service:<sha>|latest
+```
+
+镜像里装的是 `build` 作业测过的那份 jar（走 artifact 传递，不重新编译）。本地没有 Docker 时，这是产出镜像的唯一途径。
+
+仓库是私有的，GHCR 里的包默认也是私有，因此集群需要先在 `risk-control` 命名区建好拉取凭据：
+
+```bash
+kubectl create secret docker-registry ghcr-pull \
+  --namespace risk-control \
+  --docker-server=ghcr.io \
+  --docker-username=<你的 GitHub 用户名> \
+  --docker-password=<带 read:packages 的 PAT>
+```
+
+清单里三个 Deployment 都引用了 `imagePullSecrets: ghcr-pull`。
+
 ## 部署到 Kubernetes
 
 ```bash
-# 1. 构建镜像
+# 1. 构建镜像（CI 已推时跳过；本地验证用 local tag）
 mvn -B package
 docker build -f gateway/Dockerfile           -t risk-control/gateway:local           gateway
 docker build -f decision-service/Dockerfile  -t risk-control/decision-service:local  decision-service
