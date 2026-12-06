@@ -36,10 +36,11 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Spring Boot 解析 application.yml 依赖 snakeyaml。webmvc 系 starter 会把它带进来，
+             WebFlux 系的 gateway starter 不带，缺了启动时就报「snakeyaml was not found on the classpath」。 -->
         <dependency>
             <groupId>org.yaml</groupId>
             <artifactId>snakeyaml</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 

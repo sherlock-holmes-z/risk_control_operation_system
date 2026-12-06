@@ -61,18 +61,43 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push images
+      - name: Build, push and smoke-test images
         run: |
           set -euo pipefail
+          port_of() {
+            case "$1" in
+              gateway) echo 8080 ;;
+              decision-service) echo 8081 ;;
+              operation-service) echo 8082 ;;
+            esac
+          }
           for module in gateway decision-service operation-service; do
             echo "::group::${module}"
+            image="ghcr.io/${{ github.repository }}/${module}"
             docker buildx build \
               --file "${module}/Dockerfile" \
-              --tag "ghcr.io/${{ github.repository }}/${module}:${{ github.sha }}" \
-              --tag "ghcr.io/${{ github.repository }}/${module}:latest" \
+              --tag "${image}:${{ github.sha }}" \
+              --tag "${image}:latest" \
               --cache-from "type=gha,scope=${module}" \
               --cache-to "type=gha,mode=max,scope=${module}" \
               --push \
               "${module}"
+
+            # 构建成功不等于能启动：起一次、等健康检查通过，才算这个镜像可用。
+            port=$(port_of "${module}")
+            docker run -d --name "smoke-${module}" -p "${port}:${port}" "${image}:${{ github.sha }}"
+            for attempt in $(seq 1 30); do
+              if curl -fsS "http://localhost:${port}/actuator/health" >/dev/null 2>&1; then
+                echo "${module} 健康检查通过"
+                break
+              fi
+              if [ "${attempt}" -eq 30 ]; then
+                echo "::error::${module} 在 60 秒内没有就绪"
+                docker logs "smoke-${module}"
+                exit 1
+              fi
+              sleep 2
+            done
+            docker rm -f "smoke-${module}"
             echo "::endgroup::"
           done
