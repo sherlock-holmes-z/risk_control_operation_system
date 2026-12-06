@@ -6,10 +6,9 @@ FROM eclipse-temurin:21-jre
 
 WORKDIR /app
 
-RUN groupadd --system --gid 1000 app \
-    && useradd --system --uid 1000 --gid 1000 --create-home app
-
-COPY --chown=app:app target/*.jar app.jar
+# 基础镜像（Ubuntu 系）已经占了 uid/gid 1000，直接按数字复用，不再新建用户；
+# 与 deploy/k8s 里的 runAsUser: 1000 对齐。
+COPY --chown=1000:1000 target/*.jar app.jar
 
 USER 1000
 
