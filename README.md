@@ -99,7 +99,9 @@ ghcr.io/sherlock-holmes-z/risk_control_operation_system/operation-service:<sha>|
 
 镜像里装的是 `build` 作业测过的那份 jar（走 artifact 传递，不重新编译）。本地没有 Docker 时，这是产出镜像的唯一途径。
 
-仓库是私有的，GHCR 里的包默认也是私有，因此集群需要先在 `risk-control` 命名区建好拉取凭据：
+仓库是公开的，用 `GITHUB_TOKEN` 推送的包跟随仓库可见性，因此集群可以直接匿名拉取，清单里不需要 `imagePullSecrets`。
+
+如果某个包在创建时仓库还是私有的，它会是私有包，需要手动改一次可见性（包页面 → Package settings → Change visibility → Public）。确实要用私有包时，才需要给命名区建凭据并在 Deployment 上加回 `imagePullSecrets`：
 
 ```bash
 kubectl create secret docker-registry ghcr-pull \
@@ -108,8 +110,6 @@ kubectl create secret docker-registry ghcr-pull \
   --docker-username=<你的 GitHub 用户名> \
   --docker-password=<带 read:packages 的 PAT>
 ```
-
-清单里三个 Deployment 都引用了 `imagePullSecrets: ghcr-pull`。
 
 ## 部署到 Kubernetes
 

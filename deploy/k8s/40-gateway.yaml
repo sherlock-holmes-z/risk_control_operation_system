@@ -24,9 +24,6 @@ spec:
         app.kubernetes.io/part-of: risk-control-system
     spec:
       serviceAccountName: risk-control
-      # 仓库是私有的，GHCR 里的包也是私有；拉到前需要同命名区的这个 secret。
-      imagePullSecrets:
-        - name: ghcr-pull
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
